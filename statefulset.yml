@@ -1,0 +1,63 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bank-mysql-headless
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bank-statefulset
+  namespace: default
+spec:
+  serviceName: bank-mysql-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: bank-container
+          image: 895600394624.dkr.ecr.us-east-2.amazonaws.com/vamsi-bloodbank:db
+          ports:
+            - name: mysql
+              containerPort: 3306
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          envFrom:
+            - secretRef:
+                name: bank-secret
+          volumeMounts:
+            - name: bank-persistent-storage
+              mountPath: /var/lib/mysql
+              subPath: mysql
+  volumeClaimTemplates:
+    - metadata:
+        name: bank-persistent-storage
+      spec:
+        storageClassName: bank-storage
+        accessModes:
+          - ReadWriteOnce      # EBS can attach to only ONE node at a time
+        resources:
+          requests:
+            storage: 1Gi
